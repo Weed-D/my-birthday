@@ -429,13 +429,6 @@ footer{text-align:center;font-family:Cinzel,serif;font-size:12px;letter-spacing:
     <div class="thanks" id="thanks"><div class="script" id="tyName">Thank you!</div><p id="tyMsg"></p></div>
   </section>
 
-  <!-- SAVE THE DATE -->
-  <section class="panel save reveal">
-    <p class="script t">Save the date</p>
-    <div class="caps" style="font-size:15px;margin-top:10px">Friday · 18 · 12 · 2026</div>
-    <a class="btn" id="calBtn" target="_blank" rel="noopener">Add to calendar</a>
-    <div class="script see">see you there! ♡</div>
-  </section>
   <footer>✦ With love ✦</footer>
 </main>
 
@@ -654,7 +647,7 @@ tick(); setInterval(tick, 1000);
 
 // add to calendar (Google Calendar)
 const g = s => new Date(s).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
-$("calBtn").href = "https://calendar.google.com/calendar/render?action=TEMPLATE"
+if ($("calBtn")) $("calBtn").href = "https://calendar.google.com/calendar/render?action=TEMPLATE"
   + "&text=" + encodeURIComponent(EVENT_TITLE)
   + "&dates=" + g(EVENT_START) + "/" + g(EVENT_END)
   + "&location=" + encodeURIComponent(EVENT_PLACE)
