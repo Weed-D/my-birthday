@@ -110,7 +110,7 @@ main{position:relative;z-index:0;max-width:460px;margin:0 auto;padding:18px 14px
 .dress .inline .script{font-size:40px;letter-spacing:0;text-transform:none;margin:0 4px;vertical-align:-6px}
 .sw .g i{background:radial-gradient(circle at 35% 30%,#fff1c2,#d9ad55 45%,#8d6424)}
 .sw .b i{background:radial-gradient(circle at 35% 30%,#4a4a4a,#0b0b0b 60%)}
-.sw .w i{background:radial-gradient(circle at 35% 30%,#c23a52,#7a1226 50%,#3e0610)}
+.sw .w i{background:radial-gradient(circle at 35% 30%,#6e1a2a,#4a0a18 55%,#240307)}
 /* details */
 .details h2{margin:0;font-size:70px}
 .details h2 + .caps{font-size:28px;margin-top:-8px}
@@ -444,6 +444,7 @@ footer{text-align:center;font-family:Cinzel,serif;font-size:12px;letter-spacing:
       <button class="btn" id="orgGo">Unlock</button>
     </div>
     <div id="orgPanel" hidden>
+      <div id="orgGuests"></div>
       <p class="orgnote">Choose the song guests will hear · اختر الأغنية</p>
       <div id="orgSongs"></div>
       <button class="btn" id="orgMake">Create guest link</button>
@@ -457,8 +458,22 @@ footer{text-align:center;font-family:Cinzel,serif;font-size:12px;letter-spacing:
   </div>
 </div>
 
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
 {
+// Firebase (Himmati project): stores RSVPs so the organizer can see them in the panel
+const firebaseConfig = {
+  apiKey: "AIzaSyBfy4_wNzW6AE2WTy2qLBvhMK6pOODcvlQ",
+  authDomain: "birthday-invite-8475a.firebaseapp.com",
+  projectId: "birthday-invite-8475a",
+  storageBucket: "birthday-invite-8475a.firebasestorage.app",
+  messagingSenderId: "104182540388",
+  appId: "1:104182540388:web:8bd78fca2eaf033bc89771",
+  measurementId: "G-9L427QXJ1J"
+};
+let db = null;
+try { firebase.initializeApp(firebaseConfig); db = firebase.firestore(); } catch (e) { console.warn("Firebase:", e); }
 /* ====== EDIT HERE ====== */
 const WEB3FORMS_KEY = "dde856f9-a9ef-4eb2-91d2-642bbc9e7e50";             // paste the Web3Forms access key here to use Web3Forms instead of FormSubmit
 const ORGANIZER_EMAIL = "lw12162000@gmail.com";          // organizer's email — RSVPs are emailed here (via FormSubmit)
@@ -552,11 +567,37 @@ cas.addEventListener("pointerdown", holdStart);
 cas.addEventListener("click", e => { if (held) { held = false; e.preventDefault(); return; } music.classList.contains("playing") ? pause() : play(); });
 const openOrg = () => { org.hidden = false; setTimeout(() => $("orgPin").focus(), 50); };
 $("orgClose").addEventListener("click", () => { org.hidden = true; });
-const sha = async t => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)))].map(b => b.toString(16).padStart(2, "0")).join("");
+const loadRsvps = async () => {
+  const box = $("orgGuests");
+  box.textContent = "Loading… · جاري التحميل";
+  if (!db) { box.textContent = "Not connected · غير متصل"; return; }
+  try {
+    const snap = await db.collection("rsvps").orderBy("at").get();
+    box.textContent = "";
+    let yes = 0, no = 0;
+    const list = document.createElement("ul");
+    list.className = "guestlist";
+    snap.forEach(d => {
+      const g = d.data();
+      g.yes ? yes++ : no++;
+      const li = document.createElement("li");
+      li.textContent = (g.yes ? "✓ " : "✗ ") + g.name;
+      list.appendChild(li);
+    });
+    const head = document.createElement("p");
+    head.className = "orgnote";
+    head.textContent = "Coming · يحضر: " + yes + "   |   Not coming · ما يحضر: " + no;
+    box.appendChild(head);
+    if (snap.size) box.appendChild(list);
+    else { const p = document.createElement("p"); p.className = "orgnote"; p.textContent = "No replies yet · ما فيه ردود بعد"; box.appendChild(p); }
+  } catch (e) { box.textContent = "Couldn't load guests · تعذر تحميل الأسماء"; console.warn(e); }
+};
+const sha = async t =>[...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)))].map(b => b.toString(16).padStart(2, "0")).join("");
 const unlock = async () => {
   const ok = (await sha($("orgPin").value.trim())) === ORGANIZER_PIN_SHA256;
   if (!ok) { $("orgErr").textContent = "Wrong PIN · الرمز غلط"; return; }
   $("orgLock").hidden = true; $("orgPanel").hidden = false;
+  loadRsvps();
   const box = $("orgSongs");
   box.innerHTML = "";
   SONGS.forEach((sg, i) => {
@@ -695,6 +736,7 @@ form.addEventListener("submit", async ev => {
   if (!name) { err.textContent = "Please enter your name."; $("nm").focus(); return; }
   if (!coming) { err.textContent = "Please let us know if you're coming."; return; }
   const yes = coming.value.startsWith("Yes");
+  if (db) db.collection("rsvps").add({ name, yes, attending: coming.value, at: firebase.firestore.FieldValue.serverTimestamp() }).catch(e => console.warn("RSVP save:", e));
   const done = () => {
     form.style.display = "none";
     $("thanks").style.display = "block";
